@@ -1,0 +1,202 @@
+# Edge AI Lab
+
+Educational software platform for Artificial Intelligence and Edge Computing,
+running entirely on a Raspberry Pi 5 with a USB camera. It covers seven lab
+applications (L1–L7): system setup, sensor/camera acquisition, databases,
+preprocessing, annotation and YOLO training, computer vision, and real-time
+Edge AI integration.
+
+> Status: multilingual PyQt6 GUI with lab guides for L1–L7, the L4
+> preprocessing viewer and per-student accounts that save progress.
+
+## Requirements
+
+- Python 3.11+
+- Raspberry Pi OS 64-bit (target) — development also works on Windows/Linux
+
+## Documentation
+
+Lab guides are Markdown files in `src/edge_ai_lab/guides/<language>/<lab id>.md`.
+The application shows each guide on its lab's page (with a working table of
+contents); a guide missing in the active language falls back to Romanian.
+To add a guide for a lab, drop the file there: no code change is needed.
+
+| Document | Language | Content |
+|----------|----------|---------|
+| [L1 – Configurarea Raspberry Pi 5](src/edge_ai_lab/guides/ro/L1.md) | Romanian | OS install, direct Ethernet link to the tablet, VNC, SSH, Python venv, USB–UART and camera setup, offline use, system image backup, final checklist |
+| [L2 – Interfațarea senzorilor și a camerei](src/edge_ai_lab/guides/ro/L2.md) | Romanian | UART frame format with CRC, acquisition-unit emulator, receiver with error statistics and CSV export, live plot, camera capture and recording |
+| [L3 – Baze de date](src/edge_ai_lab/guides/ro/L3.md) | Romanian | SQLite data model for sessions, channels, samples, labels, images and annotations; constraints and triggers; bulk import with transactions; queries; durability (`synchronous`, WAL) and index benchmarks with `EXPLAIN QUERY PLAN`; export to labelled windows and YOLO; backups |
+| [L4 – Preprocesarea semnalelor și a imaginilor](src/edge_ai_lab/guides/ro/L4.md) | Romanian | Data emulator, signal validation/filtering/features, image preprocessing and augmentation with box adaptation, YOLO dataset export, viewer |
+| [L5 – Adnotarea imaginilor și antrenarea modelelor YOLO](src/edge_ai_lab/guides/ro/L5.md) | Romanian | Annotation tool, dataset checks, YOLO26n fine-tuning on the Raspberry Pi 5 CPU, IoU/precision/recall/mAP computed step by step, detection on images and camera with timi
+| [L6 – Computer Vision](src/edge_ai_lab/guides/ro/L6.md) | Romanian | ONNX, INT8 and NCNN export, a from-scratch ONNX Runtime detector (preprocessing, decoding, NMS), per-stage benchmarks, video emulator with per-frame ground truth, detection on video and camera |ng |
+| [L7 – Integrare Edge AI](src/edge_ai_lab/guides/ro/L7.md) | Romanian | Threaded real-time pipeline (capture, inference, GUI), FPS/latency/dropped-frame metrics, CPU/RAM/temperature/throttling monitor, events and alerts, CSV logs with offline analysis, autostart with systemd |
+
+## Installation
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+pip install -e .
+```
+
+## Running
+
+```bash
+edge-ai-lab
+# or
+python -m edge_ai_lab
+```
+
+## Development
+
+```bash
+pytest                 # all tests, including code quality gates
+pytest -m quality      # only the code quality gates
+pytest -m "not quality"  # only functional tests
+ruff format .          # auto-format before committing
+ruff check --fix .     # auto-fix lint findings
+```
+
+The test suite enforces code quality (`tests/test_code_quality.py`):
+
+| Check | Tool / rule |
+|-------|-------------|
+| Style, naming, imports (PEP 8), docstrings (PEP 257) | `ruff check` |
+| Consistent formatting | `ruff format --check` |
+| Type hints (PEP 484) | `mypy --strict` on `src/` |
+| Pinned dependencies | every `requirements*.txt` entry is `pkg==x.y.z` |
+| Single version number | `pyproject.toml` matches `edge_ai_lab.__version__` |
+| Complete translations | every key used in code exists in each catalog, no unused keys |
+
+Tests run headless (Qt `offscreen` platform), so they also work over SSH
+and in CI.
+
+## Project layout
+
+```
+src/edge_ai_lab/
+├── app.py              # entry point (QApplication + main window)
+├── settings.py         # persistent preferences (QSettings): language, theme
+├── environment.py      # Python / libraries / OS info (used by "Venv")
+├── labs.py             # registry of labs L1–L7
+├── students.py         # student accounts: folder, SQLite progress, password hash
+├── guides/             # lab guides (Markdown), e.g. guides/ro/L1.md
+├── preprocessing/      # L4 library: demo_data, signals, images (no GUI)
+├── gui/
+│   ├── main_window.py  # sign-in screen, then sidebar + page router
+│   ├── login_page.py   # sign in or create a student account
+│   ├── account_panel.py # Settings → Account: folders, password, sign out
+│   ├── progress_panel.py # per-lab Progress tab: status, checklist, notes
+│   ├── pages.py        # home and lab pages (guide, tool and Progress tabs)
+│   ├── lab_tools.py    # registry of lab tools, built on first use
+│   ├── l4_viewer.py    # L4 viewer: demo data, signals, images
+│   ├── plot_canvas.py  # Matplotlib figure following the theme
+│   ├── background.py   # worker thread for slow tasks
+│   ├── settings_page.py # language, theme, Venv and About tabs
+│   ├── markdown_view.py # guide viewer: TOC links, shaded code blocks
+│   ├── sidebar.py      # button-style navigation, Settings pinned to bottom
+│   ├── theme.py        # light / dark palettes (Fusion style)
+│   └── venv_panel.py   # Python environment view
+└── i18n/
+    ├── translator.py   # runtime translator with live language switching
+    └── locales/        # ro.json, en.json
+tests/                  # pytest suite
+```
+
+## Features
+
+The GUI is a single-page application: one window, no menus or popups. The
+sidebar's buttons switch the page shown on the right (Home and L1–L7 at the
+top, Settings pinned to the bottom); code can switch pages with
+`MainWindow.navigate("<page id>")`.
+
+**Settings** groups every preference in tabs:
+
+- **General**: interface language and colour theme (light or dark). Themes
+  use Qt's Fusion style with fixed palettes, so the GUI looks the same on
+  Raspberry Pi OS, over VNC and on Windows, whatever the desktop theme.
+  Both choices apply immediately and are remembered.
+- **Venv**: Python version and executable, active virtual environment, OS,
+  and all installed libraries in `pip freeze` format. **Copy** puts the full
+  report on the clipboard, which is handy when reporting a problem.
+- **About**: platform version.
+- **Account**: the signed-in student, their folders, password change and
+  sign out.
+
+**Lab pages** show the lab's guide. Labs with interactive tools add tabs
+next to the guide; a tool is built the first time its tab is opened, so its
+libraries do not slow down start-up. Tools are registered in
+`gui/lab_tools.py`. The last tab, **Progress**, holds the student's status
+for the lab, the guide's "expected results" table as a checklist (checking
+an item marks the lab in progress, checking all of them marks it done, shown
+with ✓ in the sidebar) and notes saved automatically. It also copies the
+`export LUCRU=...` command that the guides use for the work folder.
+
+**Student accounts** (`students.py`). The app starts on a sign-in screen;
+each student creates their own account with a username and password they
+choose, and signs in again later to resume where they left off (the last
+page is restored). Each account is a folder under
+`~/.local/share/ETTI/EdgeAILab/studenti/<username>/` (the platform's
+app-data folder on other systems) with:
+
+- `progres.sqlite`: lab status, checked results, notes, preferences, and the
+  password as a salted scrypt hash (the password itself is never stored);
+- `workspace/`: one folder per lab (`workspace/L3`, ...), used by the guides
+  as `$LUCRU/Lx` and by the lab tools (e.g. the L4 viewer's demo data).
+
+The password keeps students on a shared stand apart; it does not protect
+the files from someone with access to the operating-system account.
+
+**L4 → Viewer** (`gui/l4_viewer.py`, logic in `preprocessing/`):
+
+- **Generate demo data** writes reproducible labelled signals and
+  YOLO-annotated images (identical to the guide's `emulator_date.py`), so
+  the lab works without sensors or a camera;
+- **Signals**: raw and preprocessed signal, spectra before/after and a
+  scatter of window features, updated as parameters change (Hampel spike
+  removal, band-stop, high/low-pass, median, normalisation, windowing);
+  features export to CSV;
+- **Images**: original and preprocessed image with their boxes, augmentation
+  preview, YOLO dataset export (train/val/test, `data.yaml`) in the
+  background;
+- **Save / Load configuration** uses the same JSON file as the guide's
+  scripts, so parameters chosen visually apply unchanged from the terminal.
+
+## Languages
+
+The interface ships in Romanian (default) and English and can be switched at
+runtime from **Settings → General**; the choice is remembered.
+
+To add a language, copy `src/edge_ai_lab/i18n/locales/en.json` to
+`<code>.json`, translate the values and set `"_language_name"`. No code
+change is needed. A test checks that every catalog defines the same keys.
+
+Widgets that display text implement `retranslate()` and connect it to
+`Translator.language_changed`.
+
+## License
+
+Copyright (C) 2026 ScorpionIPX
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. See [LICENSE](LICENSE) for the full text.
+
+Third-party components keep their own licenses:
+
+| Component | License |
+|-----------|---------|
+| PyQt6 | GPL-3.0 |
+| Qt 6 (PyQt6-Qt6) | LGPL-3.0 |
+| PyQt6-sip | BSD-2-Clause |
+| NumPy, SciPy | BSD-3-Clause |
+| Matplotlib | Matplotlib License (PSF-based, BSD-compatible) |
+| OpenCV (opencv-python) | Apache-2.0 |
+| YOLO framework (Ultralytics, planned) | AGPL-3.0 |
+
+GPL-3.0 code may be combined with AGPL-3.0 code (GPL-3.0 section 13). When the
+YOLO framework is added, the combined work is subject to the AGPL-3.0 terms
+as well: anyone who interacts with a modified version over a network must be
+able to obtain its source code.

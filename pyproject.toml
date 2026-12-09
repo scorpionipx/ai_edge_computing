@@ -1,0 +1,92 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "edge-ai-lab"
+version = "0.1.0"
+description = "Educational platform for Artificial Intelligence and Edge Computing on Raspberry Pi 5."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+authors = [{ name = "ScorpionIPX" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+    "Intended Audience :: Education",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "PyQt6>=6.6",
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "matplotlib>=3.9",
+    "opencv-python>=4.10",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10"]
+
+[project.gui-scripts]
+edge-ai-lab = "edge_ai_lab.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+edge_ai_lab = ["i18n/locales/*.json", "guides/*/*.md", "resources/*.svg"]
+
+# --- Linting / formatting (PEP 8, PEP 257 docstrings, isort-style imports) ---
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle (PEP 8)
+    "F",       # pyflakes
+    "I",       # import ordering (PEP 8 import groups)
+    "N",       # pep8-naming
+    "D",       # pydocstyle (PEP 257)
+    "UP",      # pyupgrade
+    "B",       # bugbear
+    "SIM",     # simplifications
+    "T20",     # no print() left in code
+    "RUF",     # ruff-specific checks
+]
+ignore = [
+    "N802",  # Qt overrides use camelCase (e.g. changeEvent, closeEvent)
+    "D105",  # magic methods need no docstring
+    "D107",  # __init__ documented on the class
+]
+
+# The en dash is used on purpose in lab titles ("L1 – ...").
+allowed-confusables = ["–"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["D"]
+
+# --- Static typing (PEP 484) ---
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+strict = true
+
+[[tool.mypy.overrides]]
+# SciPy ships no type information (no py.typed marker).
+module = ["scipy", "scipy.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+markers = [
+    "quality: static code quality checks (deselect with -m 'not quality')",
+]

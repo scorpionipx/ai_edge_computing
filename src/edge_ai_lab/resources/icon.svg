@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Edge AI Lab icon: a chip (edge device) carrying a small neural network (AI). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2563eb"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background tile -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+
+  <!-- Chip pins: three per side -->
+  <g fill="#ffffff">
+    <rect x="95" y="46" width="12" height="28" rx="4"/>
+    <rect x="122" y="46" width="12" height="28" rx="4"/>
+    <rect x="149" y="46" width="12" height="28" rx="4"/>
+    <rect x="95" y="182" width="12" height="28" rx="4"/>
+    <rect x="122" y="182" width="12" height="28" rx="4"/>
+    <rect x="149" y="182" width="12" height="28" rx="4"/>
+    <rect x="46" y="95" width="28" height="12" rx="4"/>
+    <rect x="46" y="122" width="28" height="12" rx="4"/>
+    <rect x="46" y="149" width="28" height="12" rx="4"/>
+    <rect x="182" y="95" width="28" height="12" rx="4"/>
+    <rect x="182" y="122" width="28" height="12" rx="4"/>
+    <rect x="182" y="149" width="28" height="12" rx="4"/>
+  </g>
+
+  <!-- Chip body -->
+  <rect x="68" y="68" width="120" height="120" rx="18" fill="#ffffff"/>
+
+  <!-- Neural network: two inputs, one hidden pair, one output -->
+  <g stroke="#2563eb" stroke-width="7" stroke-linecap="round">
+    <line x1="96" y1="104" x2="128" y2="104"/>
+    <line x1="96" y1="104" x2="128" y2="152"/>
+    <line x1="96" y1="152" x2="128" y2="104"/>
+    <line x1="96" y1="152" x2="128" y2="152"/>
+    <line x1="128" y1="104" x2="162" y2="128"/>
+    <line x1="128" y1="152" x2="162" y2="128"/>
+  </g>
+  <g fill="#0d9488">
+    <circle cx="96" cy="104" r="11"/>
+    <circle cx="96" cy="152" r="11"/>
+    <circle cx="128" cy="104" r="11"/>
+    <circle cx="128" cy="152" r="11"/>
+    <circle cx="162" cy="128" r="13"/>
+  </g>
+</svg>
