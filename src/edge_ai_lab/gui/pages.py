@@ -1,9 +1,21 @@
 """Content pages shown in the main window's stacked area."""
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QLabel, QTabWidget, QVBoxLayout, QWidget
+from pathlib import Path
+
+from PyQt6.QtCore import QStandardPaths, Qt
+from PyQt6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from edge_ai_lab import guides
+from edge_ai_lab.gui import guide_export
 from edge_ai_lab.gui.lab_tools import LazyTab, tools_for
 from edge_ai_lab.gui.markdown_view import MarkdownView
 from edge_ai_lab.gui.progress_panel import ProgressPanel
@@ -77,7 +89,8 @@ class LabPage(TranslatablePage):
     Below the description, tabs show the guide
     (``guides/<language>/<lab id>.md``, reloaded when the language changes,
     or an "under development" note), the lab's interactive tools (see
-    :mod:`edge_ai_lab.gui.lab_tools`) and the student's progress.
+    :mod:`edge_ai_lab.gui.lab_tools`) and the student's progress. Next to
+    the tabs, while the guide is shown, buttons export it as Markdown or PDF.
     """
 
     def __init__(
@@ -95,6 +108,10 @@ class LabPage(TranslatablePage):
         self.progress = ProgressPanel(lab.lab_id, translator)
         self._theme_manager = theme_manager
         self._guide_language: str | None = None
+        self.export_md_button = QPushButton()
+        self.export_md_button.clicked.connect(lambda: self._ask_export("md"))
+        self.export_pdf_button = QPushButton()
+        self.export_pdf_button.clicked.connect(lambda: self._ask_export("pdf"))
         super().__init__(translator, lab.title_key, lab.description_key, parent)
 
     def _add_content(self, layout: QVBoxLayout) -> None:
@@ -113,6 +130,16 @@ class LabPage(TranslatablePage):
             self.tool_tabs.append(tab)
             self.tabs.addTab(tab, "")
         self.tabs.addTab(self.progress, "")
+        if self.guide_view is not None:
+            corner = QWidget()
+            buttons = QHBoxLayout(corner)
+            buttons.setContentsMargins(0, 0, 0, 2)
+            buttons.addWidget(self.export_md_button)
+            buttons.addWidget(self.export_pdf_button)
+            self.tabs.setCornerWidget(corner)
+            self.tabs.currentChanged.connect(
+                lambda index: corner.setVisible(index == 0)
+            )
         layout.addWidget(self.tabs, stretch=1)
 
     def set_student(self, student: Student | None) -> None:
@@ -129,6 +156,10 @@ class LabPage(TranslatablePage):
             self.status_label.setText(self._translator.translate("lab.not_implemented"))
         translate = self._translator.translate
         self.tabs.setTabText(0, translate("lab.tab.guide"))
+        self.export_md_button.setText(translate("lab.export.markdown"))
+        self.export_md_button.setToolTip(translate("lab.export.markdown.tip"))
+        self.export_pdf_button.setText(translate("lab.export.pdf"))
+        self.export_pdf_button.setToolTip(translate("lab.export.pdf.tip"))
         for index, tab in enumerate(self.tool_tabs, start=1):
             # tab titles are plain text: '&' would mark a keyboard mnemonic
             title = translate(tab.tool.title_key).replace("&", "&&")
@@ -138,3 +169,45 @@ class LabPage(TranslatablePage):
             text = guides.load_guide(self.lab.lab_id, language)
             self.guide_view.set_markdown(text or "")
             self._guide_language = language
+
+    def guide_file_name(self, kind: str) -> str:
+        """Return the suggested file name, e.g. ``L1_ro.pdf``."""
+        return f"{self.lab.lab_id}_{self._translator.language}.{kind}"
+
+    def export_guide(self, kind: str, path: Path) -> Path:
+        """Save the guide shown, in the active language, as ``md`` or ``pdf``."""
+        text = guides.load_guide(self.lab.lab_id, self._translator.language) or ""
+        if kind == "pdf":
+            title = (
+                f"{self.lab.lab_id} – {self._translator.translate(self.lab.title_key)}"
+            )
+            guide_export.export_pdf(text, path, title)
+        else:
+            guide_export.export_markdown(text, path)
+        return path
+
+    def _ask_export(self, kind: str) -> None:
+        translate = self._translator.translate
+        location = QStandardPaths.StandardLocation.DocumentsLocation
+        folder = Path(QStandardPaths.writableLocation(location))
+        title = (
+            translate("lab.export.markdown")
+            if kind == "md"
+            else translate("lab.export.pdf")
+        )
+        name, _ = QFileDialog.getSaveFileName(
+            self,
+            title,
+            str(folder / self.guide_file_name(kind)),
+            "Markdown (*.md)" if kind == "md" else "PDF (*.pdf)",
+        )
+        if not name:
+            return
+        try:
+            path = self.export_guide(kind, Path(name))
+        except OSError as error:
+            QMessageBox.warning(
+                self, title, translate("lab.export.error", message=str(error))
+            )
+            return
+        QMessageBox.information(self, title, translate("lab.export.done", path=path))

@@ -113,3 +113,42 @@ def test_code_blocks_are_shaded(qapp):
         shaded[block.text()] = brush.style() != Qt.BrushStyle.NoBrush
         block = block.next()
     assert shaded == {"Text": False, "ls -l": True}
+
+
+def test_guide_exports_as_markdown_and_pdf(qapp, tmp_path, monkeypatch):
+    from PyQt6.QtWidgets import QFileDialog, QMessageBox
+
+    translator = Translator("en")
+    page = LabPage(LABS[0], translator)
+    assert page.export_pdf_button.text() == "Export PDF…"
+    assert page.guide_file_name("pdf") == "L1_en.pdf"
+
+    markdown = page.export_guide("md", tmp_path / "L1.md")
+    assert markdown.read_text(encoding="utf-8") == guides.load_guide("L1", "en")
+
+    pdf = page.export_guide("pdf", tmp_path / "L1.pdf")
+    data = pdf.read_bytes()
+    assert data.startswith(b"%PDF")
+    assert data.count(b"/Type /Page\n") + data.count(b"/Type /Page ") > 3
+
+    # through the buttons, in the language shown
+    translator.set_language("ro")
+    assert page.export_md_button.text() == "Exportă MD…"
+    target = tmp_path / "ales.md"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *args: (str(target), ""))
+    shown = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: shown.append(a[2]))
+    page.export_md_button.click()
+    assert target.read_text(encoding="utf-8") == guides.load_guide("L1", "ro")
+    assert str(target) in shown[0]
+
+
+def test_export_buttons_show_only_on_the_guide_tab(qapp):
+    page = LabPage(LABS[0], Translator("en"))
+    page.show()
+    corner = page.tabs.cornerWidget()
+    assert corner.isVisible()
+    page.tabs.setCurrentIndex(page.tabs.count() - 1)
+    assert not corner.isVisible()
+    page.hide()
+    assert LabPage(LabInfo("L9"), Translator("en")).tabs.cornerWidget() is None

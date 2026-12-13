@@ -20,6 +20,9 @@ Lab guides are Markdown files in `src/edge_ai_lab/guides/<language>/<lab id>.md`
 The application shows each guide on its lab's page (with a working table of
 contents); a guide missing in the active language falls back to Romanian.
 To add a guide for a lab, drop the file there: no code change is needed.
+**Export MD…** and **Export PDF…**, next to the lab's tabs, save the guide
+shown as a Markdown file or as a printable A4 PDF with page numbers (laid
+out by Qt, so it works offline).
 
 Every guide exists in Romanian (`guides/ro/`) and English (`guides/en/`). The
 English guides reuse the scripts of the Romanian ones unchanged, so their
