@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "edge-ai-lab"
-version = "0.1.0"
+version = "1.0.0"
 description = "Educational platform for Artificial Intelligence and Edge Computing on Raspberry Pi 5."
 readme = "README.md"
 requires-python = ">=3.11"
