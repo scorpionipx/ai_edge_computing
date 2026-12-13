@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "edge-ai-lab"
-version = "1.1.0"
+version = "1.1.1"
 description = "Educational platform for Artificial Intelligence and Edge Computing on Raspberry Pi 5."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -79,6 +79,7 @@ convention = "pep257"
 "src/edge_ai_lab/training.py" = ["T201"]
 "src/edge_ai_lab/model_export.py" = ["T201"]
 "src/edge_ai_lab/yolo_models.py" = ["T201"]
+"src/edge_ai_lab/desktop_entry.py" = ["T201"]
 
 # --- Static typing (PEP 484) ---
 [tool.mypy]

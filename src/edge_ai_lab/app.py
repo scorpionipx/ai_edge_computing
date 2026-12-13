@@ -5,6 +5,7 @@ import sys
 from PyQt6.QtWidgets import QApplication
 
 from edge_ai_lab import __version__
+from edge_ai_lab.desktop_entry import APP_ID
 from edge_ai_lab.gui.icon import install_app_icon
 from edge_ai_lab.gui.main_window import MainWindow
 from edge_ai_lab.gui.theme import ThemeManager
@@ -28,6 +29,8 @@ def main(argv: list[str] | None = None) -> int:
     app.setOrganizationName(ORGANIZATION_NAME)
     app.setApplicationName(APPLICATION_NAME)
     app.setApplicationVersion(__version__)
+    # the same ID however the app is started (Linux: matches the launcher)
+    app.setDesktopFileName(APP_ID)
     install_app_icon(app)
 
     settings = AppSettings()

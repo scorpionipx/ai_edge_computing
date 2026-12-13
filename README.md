@@ -49,7 +49,14 @@ source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt   # includes Ultralytics + ONNX Runtime (L5, L6)
 pip install -e .                      # the app itself (`edge-ai-lab` command)
 python -m edge_ai_lab.yolo_models download   # pretrained YOLO models, once
+python -m edge_ai_lab.desktop_entry install  # Linux: menu entry, once
 ```
+
+The last command adds **Edge AI Lab** to the applications menu of Raspberry
+Pi OS, started with the virtual environment it is run from. It also lets
+the desktop portal recognise the app (ID `edge-ai-lab`); without it, Qt
+prints a harmless "Could not register app ID" warning when the app closes.
+`python -m edge_ai_lab.desktop_entry remove` deletes it.
 
 `requirements.txt` pins every library, Ultralytics and its PyTorch
 dependency included (about 1 GB on the Raspberry Pi). Without the
