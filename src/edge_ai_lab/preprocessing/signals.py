@@ -2,6 +2,7 @@
 
 Input files use the CSV format exported in L2 (``timp_s, sursa, canal,
 valoare, unitate``); labelled intervals use ``start_s, stop_s, eticheta``.
+:func:`load_csv` also reads other numeric CSV files (one column per channel).
 """
 
 import csv
@@ -32,6 +33,8 @@ DEFAULT_CONFIG: Config = {
     "fereastra_s": 2.0,
     "suprapunere": 0.5,
 }
+L2_COLUMNS = ("timp_s", "sursa", "canal", "valoare", "unitate")
+TIME_COLUMNS = ("timp_s", "timp", "time", "time_s", "t", "timestamp")
 FILTER_KINDS = ("opreste_banda", "trece_sus", "trece_jos", "median")
 NORMALIZATIONS = ("zscore", "minmax", "niciuna")
 BANDS_HZ = ((0.5, 3.0), (3.0, 10.0), (10.0, 50.0))
@@ -149,6 +152,62 @@ def load_recording(path: Path) -> Recording:
     )
 
 
+def _number(text: str) -> float:
+    try:
+        return float(text.strip().replace(",", "."))
+    except ValueError:
+        return float("nan")
+
+
+def load_csv(path: Path, rate: float = 100.0) -> Recording:
+    """Read samples from the L2 format or from any CSV with numeric columns.
+
+    In the second case every column except time becomes a channel of source
+    1 (its name is shown as the unit). The time column is recognised by its
+    name (:data:`TIME_COLUMNS`); without one, samples are ``1 / rate`` apart.
+    Separators ``,`` ``;`` and tab are accepted; empty or non-numeric cells
+    become missing values. Raises ``ValueError`` for a file without values.
+    """
+    text = path.read_text(encoding="utf-8-sig")
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        raise ValueError(f"{path.name}: empty file")
+    try:
+        dialect: Any = csv.Sniffer().sniff(lines[0], delimiters=",;\t")
+    except csv.Error:
+        dialect = csv.excel
+    rows = list(csv.reader(lines, dialect))
+    header = [name.strip().lower() for name in rows[0]]
+    if set(L2_COLUMNS) <= set(header):
+        return load_recording(path)
+    if all(not np.isnan(_number(cell)) for cell in rows[0]):
+        header = [f"col{i}" for i in range(len(rows[0]))]  # no header row
+    else:
+        rows = rows[1:]
+    time_index = next((i for i, n in enumerate(header) if n in TIME_COLUMNS), None)
+    value_columns = [i for i in range(len(header)) if i != time_index]
+    data = np.array(
+        [[_number(c) for c in row] for row in rows if len(row) == len(header)],
+        dtype=np.float64,
+    ).reshape(-1, len(header))
+    if time_index is not None:
+        data = data[~np.isnan(data[:, time_index])]
+        time = data[:, time_index]
+    else:
+        time = np.arange(len(data)) / rate
+    values = data[:, value_columns]
+    if not values.size or np.isnan(values).all():
+        raise ValueError(f"{path.name}: no numeric values")
+    count = len(value_columns)
+    return Recording(
+        time=np.repeat(time, count),
+        source=np.ones(len(time) * count, dtype=np.int64),
+        channel=np.tile(np.arange(count, dtype=np.int64), len(time)),
+        value=values.reshape(-1),
+        unit=tuple(header[i] for i in value_columns) * len(time),
+    )
+
+
 def load_intervals(path: Path) -> list[Interval]:
     """Read the labelled intervals (``start_s, stop_s, eticheta``)."""
     with path.open(newline="", encoding="utf-8") as handle:
@@ -207,27 +266,49 @@ def apply_filter(
     Filters at or above the Nyquist frequency (``rate / 2``) cannot act on
     this signal: they are skipped and listed in ``report.skipped_filters``.
     """
-    kind = spec["tip"]
     y = x.copy()
-    if kind == "median":
-        size = int(spec.get("lungime", 5)) | 1  # odd length
+    if spec["tip"] == "median":
+        size = median_length(spec)
         for block in valid_blocks(x):
             y[block] = signal.medfilt(x[block], size)
         return y
-    freq = float(spec["frecventa"])
-    if freq >= rate / 2:
-        report.skipped_filters.append(f"{kind} {freq:g} Hz")
+    sos = filter_sos(spec, rate, report)
+    if sos is None:
         return y
-    if kind == "opreste_banda":
-        sos = signal.tf2sos(*signal.iirnotch(freq, spec.get("q", 30), rate))
-    else:
-        btype = {"trece_jos": "lowpass", "trece_sus": "highpass"}[kind]
-        order = spec.get("ordin", 4)
-        sos = signal.butter(order, freq, btype, fs=rate, output="sos")
     for block in valid_blocks(x):
         if block.stop - block.start > 3 * 2 * len(sos):  # long enough to pad
             y[block] = signal.sosfiltfilt(sos, x[block])
     return y
+
+
+def median_length(spec: dict[str, Any]) -> int:
+    """Return the (odd) length of a median filter."""
+    return int(spec.get("lungime", 5)) | 1
+
+
+def filter_sos(
+    spec: dict[str, Any], rate: float, report: ValidationReport
+) -> FloatArray | None:
+    """Design a notch, high-pass or low-pass filter as second-order sections.
+
+    Return ``None`` (and note it in ``report``) for a frequency at or above
+    the Nyquist frequency, where the filter cannot act.
+    """
+    kind = spec["tip"]
+    freq = float(spec["frecventa"])
+    if freq >= rate / 2:
+        report.skipped_filters.append(f"{kind} {freq:g} Hz")
+        return None
+    if kind == "opreste_banda":
+        return np.asarray(
+            signal.tf2sos(*signal.iirnotch(freq, spec.get("q", 30), rate)),
+            dtype=np.float64,
+        )
+    btype = {"trece_jos": "lowpass", "trece_sus": "highpass"}[kind]
+    order = spec.get("ordin", 4)
+    return np.asarray(
+        signal.butter(order, freq, btype, fs=rate, output="sos"), dtype=np.float64
+    )
 
 
 def normalize(x: FloatArray, method: str) -> FloatArray:

@@ -23,9 +23,27 @@ def test_guide_location_matches_lab_and_language(path):
     assert path.parent.name in available_languages()
 
 
-def test_missing_language_falls_back_to_romanian():
-    assert guides.guide_path("L1", "en") == guides.GUIDES_DIR / "ro" / "L1.md"
-    assert guides.load_guide("L1", "en").startswith("# L1")
+def test_missing_language_falls_back_to_romanian(tmp_path, monkeypatch):
+    (tmp_path / "ro").mkdir()
+    (tmp_path / "ro" / "L1.md").write_text("# L1 – ghid", encoding="utf-8")
+    monkeypatch.setattr(guides, "GUIDES_DIR", tmp_path)
+    assert guides.guide_path("L1", "en") == tmp_path / "ro" / "L1.md"
+    assert guides.load_guide("L1", "en") == "# L1 – ghid"
+
+
+@pytest.mark.parametrize("language", ["ro", "en"])
+def test_every_lab_has_a_guide_in_every_language(language):
+    for lab in LABS:
+        path = guides.guide_path(lab.lab_id, language)
+        assert path == guides.GUIDES_DIR / language / f"{lab.lab_id}.md"
+
+
+@pytest.mark.parametrize("lab_id", [lab.lab_id for lab in LABS])
+def test_translations_have_the_same_checklist(lab_id):
+    ro = guides.expected_results(lab_id, "ro")
+    en = guides.expected_results(lab_id, "en")
+    assert [r.number for r in en] == [r.number for r in ro]
+    assert len(ro) > 0
 
 
 def test_every_lab_has_a_guide():
@@ -72,10 +90,10 @@ def test_l1_page_shows_guide_in_every_language(qapp):
     translator = Translator("ro")
     page = LabPage(LABS[0], translator)
     assert page.status_label is None
-    assert "Raspberry Pi OS" in page.guide_view.toPlainText()
+    assert "Obiective și materiale necesare" in page.guide_view.toPlainText()
 
-    translator.set_language("en")  # no English guide yet: Romanian is kept
-    assert "Raspberry Pi OS" in page.guide_view.toPlainText()
+    translator.set_language("en")  # the English guide replaces the Romanian one
+    assert "Objectives and materials" in page.guide_view.toPlainText()
     assert page.title_label.text() == "L1 – Raspberry Pi 5 setup"
 
 

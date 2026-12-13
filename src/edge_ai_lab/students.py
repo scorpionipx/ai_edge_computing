@@ -25,6 +25,9 @@ from pathlib import Path
 from PyQt6.QtCore import QStandardPaths
 
 DATABASE_FILE = "progres.sqlite"
+# Folder of the shared guest account. A username must start with a letter or
+# a digit, so no student account can have this name or sign in to it.
+GUEST_FOLDER = "_oaspete"
 WORKSPACE_DIR = "workspace"
 USERNAME_PATTERN = re.compile(r"[a-z0-9][a-z0-9._-]{2,31}")
 MIN_PASSWORD_LENGTH = 6
@@ -174,8 +177,35 @@ class Student:
             )
         return cls(root / name, connection)
 
+    @classmethod
+    def guest(cls, root: Path) -> "Student":
+        """Open the guest account, creating it the first time.
+
+        The guest account has no password: anyone using the computer can
+        open it, so its files are not protected in any way.
+        """
+        folder = root / GUEST_FOLDER
+        folder.mkdir(parents=True, exist_ok=True)
+        connection = sqlite3.connect(folder / DATABASE_FILE)
+        with connection:
+            connection.executescript(SCHEMA)
+            connection.execute(
+                "INSERT INTO account (id, username, display_name, salt,"
+                " password_hash, created, last_login) VALUES (1, ?, '', x'', x'', ?, ?)"
+                " ON CONFLICT (id) DO UPDATE SET last_login = excluded.last_login",
+                (GUEST_FOLDER, _now(), _now()),
+            )
+        return cls(folder, connection)
+
+    @property
+    def is_guest(self) -> bool:
+        """Return whether this is the shared guest account (no password)."""
+        return self.folder.name == GUEST_FOLDER
+
     def change_password(self, old: str, new: str) -> None:
         """Replace the password, after checking the current one."""
+        if self.is_guest:
+            raise StudentError("account.error.guest_password")
         salt, stored = self._db.execute(
             "SELECT salt, password_hash FROM account WHERE id = 1"
         ).fetchone()

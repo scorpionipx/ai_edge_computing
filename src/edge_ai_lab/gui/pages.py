@@ -130,7 +130,9 @@ class LabPage(TranslatablePage):
         translate = self._translator.translate
         self.tabs.setTabText(0, translate("lab.tab.guide"))
         for index, tab in enumerate(self.tool_tabs, start=1):
-            self.tabs.setTabText(index, translate(tab.tool.title_key))
+            # tab titles are plain text: '&' would mark a keyboard mnemonic
+            title = translate(tab.tool.title_key).replace("&", "&&")
+            self.tabs.setTabText(index, title)
         self.tabs.setTabText(self.tabs.count() - 1, translate("lab.tab.progress"))
         if self.guide_view is not None and language != self._guide_language:
             text = guides.load_guide(self.lab.lab_id, language)

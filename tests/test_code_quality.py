@@ -30,7 +30,7 @@ SRC = ROOT / "src" / "edge_ai_lab"
 _KEY_PATTERN = re.compile(r"[a-z][a-z0-9]*(\.[a-z0-9_]+)+")
 # ...except file names such as "icon.svg".
 _FILE_NAME = re.compile(
-    r".+\.(svg|png|jpg|ico|json|md|py|txt|csv|yaml|toml|ini|desktop|sqlite)"
+    r".+\.(svg|png|jpg|ico|json|md|py|txt|csv|yaml|toml|ini|desktop|sqlite|pt)"
 )
 
 pytestmark = pytest.mark.quality

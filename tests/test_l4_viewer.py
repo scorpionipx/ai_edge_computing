@@ -3,6 +3,7 @@
 import functools
 import json
 
+import numpy as np
 import pytest
 from PyQt6.QtGui import QPalette
 from PyQt6.QtWidgets import QApplication
@@ -212,3 +213,124 @@ def test_plots_follow_theme(viewer, theme_manager):
     face = viewer.signal_tool.figure.get_facecolor()
     assert abs(face[0] * 255 - window.red()) < 2
     assert window.lightness() < 128
+
+
+def test_demo_images_are_saved_as_an_l5_dataset(viewer, tmp_path):
+    from edge_ai_lab import datasets
+    from edge_ai_lab.gui.l5_tools import L5Workbench
+
+    root = tmp_path / "L5" / datasets.DATASETS_DIR
+    viewer.datasets_root = root
+    assert viewer.annotated_images() == IMAGE_COUNT
+    assert datasets.free_dataset_name(root, "demo_l4") == "demo_l4"
+    workbench = L5Workbench(viewer._translator, tmp_path / "L5", tmp_path / "m")
+    workbench.show()
+    assert workbench.bar.folder is None
+
+    finish(viewer.save_l5_dataset("demo_l4"))
+    folder = root / "demo_l4"
+    assert datasets.read_classes(folder) == list(demo_data.CLASSES)
+    summary = datasets.summarize(folder)
+    assert summary.images == IMAGE_COUNT
+    assert summary.annotated == IMAGE_COUNT
+    assert not summary.invalid
+    assert "„demo_l4”" in viewer.status.text()
+    assert viewer.to_l5_button.isEnabled()
+
+    # L5 picks the new dataset up when it is shown again
+    workbench.hide()
+    workbench.show()
+    assert workbench.bar.folder == folder
+
+    assert datasets.free_dataset_name(root, "demo_l4") == "demo_l4_2"
+    with pytest.raises(datasets.DatasetError):
+        viewer.save_l5_dataset("demo_l4")
+    with pytest.raises(datasets.DatasetError):
+        viewer.save_l5_dataset("Nume Invalid")
+
+
+def test_saving_without_annotated_images_explains_why(
+    qapp, translator, tmp_path, monkeypatch
+):
+    from PyQt6.QtWidgets import QMessageBox
+
+    viewer = PreprocessingViewer(
+        translator, data_dir=tmp_path / "gol", datasets_root=tmp_path / "seturi"
+    )
+    shown = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: shown.append(args[2]))
+    viewer.to_l5_button.click()
+    assert shown and "nu are imagini adnotate" in shown[0]
+    assert not (tmp_path / "seturi").exists()
+
+
+def test_live_mode_streams_and_processes_the_signal(viewer):
+    tool = viewer.signal_tool
+    assert tool.live_button.isEnabled() and not tool.live
+    tool.live_button.click()
+    assert tool.live and tool.live_button.text() == "■ Oprește fluxul"
+    assert not tool.export_button.isVisible()
+    assert not tool.open_button.isEnabled()
+    for _ in range(40):  # 20 s of stream
+        tool.advance(0.5)
+    stats = tool.processor.stats
+    assert stats.received > 3000 and stats.windows > 10
+    assert "Flux: 200 Hz, bucla 1" in tool.report.text()
+    assert len(tool.figure.axes) == 4
+    assert len(tool.raw_line.get_xdata()) > 0
+
+    # a parameter change applies at once, the stream goes on
+    clock = tool.clock
+    tool.lowpass.setValue(8)
+    tool.update_view()
+    assert tool.live and tool.clock == clock
+    assert tool.processor.config["filtre"][-1]["frecventa"] == 8
+    assert tool.processor.stats.received == 0
+    tool.advance(1)
+    assert tool.processor.stats.received > 0
+
+    tool.live_button.click()
+    assert not tool.live and tool.result is not None  # offline view is back
+    assert tool.open_button.isEnabled()
+
+
+def test_live_mode_stops_when_the_tab_is_hidden(viewer):
+    viewer.show()
+    viewer.tabs.setCurrentIndex(0)
+    tool = viewer.signal_tool
+    tool.set_live(True)
+    assert tool._live_timer.isActive()
+    viewer.tabs.setCurrentIndex(1)
+    assert not tool.live and not tool._live_timer.isActive()
+    viewer.hide()
+
+
+def test_signals_open_any_numeric_csv(qapp, translator, tmp_path):
+    from edge_ai_lab.gui.l4_viewer import SignalTool
+
+    rate = 50
+    t = np.arange(0, 30, 1 / rate)
+    lines = ["ax;ay"] + [f"{np.sin(v):.4f};{np.cos(v):.4f}" for v in t]
+    path = tmp_path / "jurnal.csv"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    tool = SignalTool(translator)
+    assert not tool.live_button.isEnabled()
+    tool.csv_rate.setValue(rate)
+    tool.load(path)
+    assert tool.channel.count() == 2 and "ay" in tool.channel.itemText(1)
+    assert tool.result is not None and tool.result.report.rate_hz == rate
+    tool.set_live(True)
+    tool.advance(5)
+    assert (
+        tool.stream.rate == rate and tool.processor.stats.received == 5 * rate + 1
+    )  # t = 0 … 5 s
+    tool.channel.setCurrentIndex(1)
+    tool.update_view()
+    assert tool.clock == 0 and tool.processor.config["canal"] == 1
+    tool.set_live(False)
+
+    bad = tmp_path / "text.csv"
+    bad.write_text("nume\nana\n", encoding="utf-8")
+    tool.load(bad)
+    assert tool.recording is None and "Eroare" in tool.report.text()
+    assert not tool.live_button.isEnabled()

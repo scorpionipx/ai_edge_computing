@@ -21,15 +21,22 @@ The application shows each guide on its lab's page (with a working table of
 contents); a guide missing in the active language falls back to Romanian.
 To add a guide for a lab, drop the file there: no code change is needed.
 
+Every guide exists in Romanian (`guides/ro/`) and English (`guides/en/`). The
+English guides reuse the scripts of the Romanian ones unchanged, so their
+identifiers and on-screen messages stay in Romanian (the text explains them)
+and the recorded outputs match. Tests check that both editions have the same
+"expected results" checklist, which the **Progress** tab shows in the active
+language.
+
 | Document | Language | Content |
 |----------|----------|---------|
-| [L1 – Configurarea Raspberry Pi 5](src/edge_ai_lab/guides/ro/L1.md) | Romanian | OS install, direct Ethernet link to the tablet, VNC, SSH, Python venv, USB–UART and camera setup, offline use, system image backup, final checklist |
-| [L2 – Interfațarea senzorilor și a camerei](src/edge_ai_lab/guides/ro/L2.md) | Romanian | UART frame format with CRC, acquisition-unit emulator, receiver with error statistics and CSV export, live plot, camera capture and recording |
-| [L3 – Baze de date](src/edge_ai_lab/guides/ro/L3.md) | Romanian | SQLite data model for sessions, channels, samples, labels, images and annotations; constraints and triggers; bulk import with transactions; queries; durability (`synchronous`, WAL) and index benchmarks with `EXPLAIN QUERY PLAN`; export to labelled windows and YOLO; backups |
-| [L4 – Preprocesarea semnalelor și a imaginilor](src/edge_ai_lab/guides/ro/L4.md) | Romanian | Data emulator, signal validation/filtering/features, image preprocessing and augmentation with box adaptation, YOLO dataset export, viewer |
-| [L5 – Adnotarea imaginilor și antrenarea modelelor YOLO](src/edge_ai_lab/guides/ro/L5.md) | Romanian | Annotation tool, dataset checks, YOLO26n fine-tuning on the Raspberry Pi 5 CPU, IoU/precision/recall/mAP computed step by step, detection on images and camera with timi
-| [L6 – Computer Vision](src/edge_ai_lab/guides/ro/L6.md) | Romanian | ONNX, INT8 and NCNN export, a from-scratch ONNX Runtime detector (preprocessing, decoding, NMS), per-stage benchmarks, video emulator with per-frame ground truth, detection on video and camera |ng |
-| [L7 – Integrare Edge AI](src/edge_ai_lab/guides/ro/L7.md) | Romanian | Threaded real-time pipeline (capture, inference, GUI), FPS/latency/dropped-frame metrics, CPU/RAM/temperature/throttling monitor, events and alerts, CSV logs with offline analysis, autostart with systemd |
+| [L1 – Configurarea Raspberry Pi 5](src/edge_ai_lab/guides/ro/L1.md) | Romanian, [English](src/edge_ai_lab/guides/en/L1.md) | OS install, direct Ethernet link to the tablet, VNC, SSH, Python venv, USB–UART and camera setup, offline use, system image backup, final checklist |
+| [L2 – Interfațarea senzorilor și a camerei](src/edge_ai_lab/guides/ro/L2.md) | Romanian, [English](src/edge_ai_lab/guides/en/L2.md) | UART frame format with CRC, acquisition-unit emulator, receiver with error statistics and CSV export, live plot, camera capture and recording |
+| [L3 – Baze de date](src/edge_ai_lab/guides/ro/L3.md) | Romanian, [English](src/edge_ai_lab/guides/en/L3.md) | SQLite data model for sessions, channels, samples, labels, images and annotations; constraints and triggers; bulk import with transactions; queries; durability (`synchronous`, WAL) and index benchmarks with `EXPLAIN QUERY PLAN`; export to labelled windows and YOLO; backups |
+| [L4 – Preprocesarea semnalelor și a imaginilor](src/edge_ai_lab/guides/ro/L4.md) | Romanian, [English](src/edge_ai_lab/guides/en/L4.md) | Data emulator, signal validation/filtering/features, image preprocessing and augmentation with box adaptation, YOLO dataset export, viewer |
+| [L5 – Adnotarea imaginilor și antrenarea modelelor YOLO](src/edge_ai_lab/guides/ro/L5.md) | Romanian, [English](src/edge_ai_lab/guides/en/L5.md) | Annotation tool, dataset checks, YOLO26n fine-tuning on the Raspberry Pi 5 CPU, IoU/precision/recall/mAP computed step by step, detection on images and camera with timi
+| [L6 – Computer Vision](src/edge_ai_lab/guides/ro/L6.md) | Romanian, [English](src/edge_ai_lab/guides/en/L6.md) | ONNX, INT8 and NCNN export, a from-scratch ONNX Runtime detector (preprocessing, decoding, NMS), per-stage benchmarks, video emulator with per-frame ground truth, detection on video and camera |ng |
+| [L7 – Integrare Edge AI](src/edge_ai_lab/guides/ro/L7.md) | Romanian, [English](src/edge_ai_lab/guides/en/L7.md) | Threaded real-time pipeline (capture, inference, GUI), FPS/latency/dropped-frame metrics, CPU/RAM/temperature/throttling monitor, events and alerts, CSV logs with offline analysis, autostart with systemd |
 
 ## Installation
 
@@ -38,7 +45,16 @@ python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 pip install -e .
+pip install -e ".[train]"          # optional: Ultralytics + ONNX Runtime (L5, L6)
+python -m edge_ai_lab.yolo_models download   # pretrained YOLO models, once
 ```
+
+The stands work without internet, so the pretrained models are downloaded
+in advance into a folder shared by all accounts
+(`~/.local/share/ETTI/EdgeAILab/modele_yolo/`, or `$EDGE_AI_LAB_MODELS`):
+YOLO26n, YOLO11n, YOLO26s and YOLO26m, about 76 MB in total. `python -m
+edge_ai_lab.yolo_models list` shows which are present. The lightest model,
+YOLO26n, is always the one suggested.
 
 ## Running
 
@@ -81,7 +97,7 @@ src/edge_ai_lab/
 ├── environment.py      # Python / libraries / OS info (used by "Venv")
 ├── labs.py             # registry of labs L1–L7
 ├── students.py         # student accounts: folder, SQLite progress, password hash
-├── guides/             # lab guides (Markdown), e.g. guides/ro/L1.md
+├── guides/             # lab guides (Markdown): guides/ro/L1.md, guides/en/L1.md
 ├── preprocessing/      # L4 library: demo_data, signals, images (no GUI)
 ├── gui/
 │   ├── main_window.py  # sign-in screen, then sidebar + page router
@@ -148,6 +164,13 @@ app-data folder on other systems) with:
 The password keeps students on a shared stand apart; it does not protect
 the files from someone with access to the operating-system account.
 
+**Guest mode** (*Continue as guest* on the sign-in screen) opens a shared
+account without a password, in `studenti/_oaspete/` (no username can start
+with `_`, so nobody can create or sign in to it as a student). The sign-in
+screen, a confirmation dialog, the status bar and **Settings → Account** all
+warn that this folder is not password protected and show where it is; its
+progress is kept for the next guest.
+
 **L4 → Viewer** (`gui/l4_viewer.py`, logic in `preprocessing/`):
 
 - **Generate demo data** writes reproducible labelled signals and
@@ -162,6 +185,40 @@ the files from someone with access to the operating-system account.
   background;
 - **Save / Load configuration** uses the same JSON file as the guide's
   scripts, so parameters chosen visually apply unchanged from the terminal.
+
+**L5 → Annotation & training** (`gui/l5_tools.py`, `gui/annotation_canvas.py`,
+logic in `datasets.py`, `yolo_models.py`, `training.py`): students bring
+their own images and train a YOLO model on them.
+
+- **Datasets** live in the student's workspace (`L5/seturi/<name>/`): the
+  images, a YOLO label file next to each annotated one and `clase.txt`, the
+  same layout as the guide's `adnotator.py`. Importing skips duplicates,
+  reduces photos larger than 1280 px and takes over existing labels.
+- **Annotate**: a LabelImg-style editor. Drag to draw a box, click to
+  select, drag to move, drag a corner to resize; keys 1–9 choose the class,
+  A/D change the image, E marks an image without objects, Del deletes a box.
+  Every change is saved at once. Classes can be added, renamed and (when
+  unused) removed.
+- **Train**: dataset summary (boxes per class, invalid rows), a reproducible
+  train/validation(/test) split of the annotated images with `data.yaml`,
+  the pretrained model (sorted from the lightest; the lightest is
+  preselected and marked as suggested, heavier ones show how many times
+  more parameters they have), a button that downloads missing models, and
+  the training parameters. Training runs `training.py` in a separate
+  process, so the window stays responsive and **Stop** just ends it; a table
+  shows the losses and validation metrics after every epoch. Results go to
+  `L5/runs/<dataset>_<model>/weights/best.pt`.
+- **Export**: the finished runs (with their best validation mAP50-95) and
+  an export to ONNX, optionally also INT8, run by `model_export.py` in a
+  separate process into `L6/modele/` with a `.json` recording the
+  preprocessing (for the L6 scripts' `--config`).
+
+**L6 → Live detection** (`gui/l6_live.py`, logic in `live_detection.py`):
+an exported model on the USB camera (or a video file). Frames are captured
+and detected in a worker thread with ONNX Runtime – letterbox, network,
+decoding of both YOLO output layouts, NMS – without Ultralytics; the panel
+shows FPS, per-stage times and the objects found, and the confidence
+threshold can be changed live. The camera is released when the tab is left.
 
 ## Languages
 
@@ -194,9 +251,10 @@ Third-party components keep their own licenses:
 | NumPy, SciPy | BSD-3-Clause |
 | Matplotlib | Matplotlib License (PSF-based, BSD-compatible) |
 | OpenCV (opencv-python) | Apache-2.0 |
-| YOLO framework (Ultralytics, planned) | AGPL-3.0 |
+| YOLO framework (Ultralytics, optional: L5 training) | AGPL-3.0 |
 
-GPL-3.0 code may be combined with AGPL-3.0 code (GPL-3.0 section 13). When the
-YOLO framework is added, the combined work is subject to the AGPL-3.0 terms
+GPL-3.0 code may be combined with AGPL-3.0 code (GPL-3.0 section 13). With the
+YOLO framework installed, the combined work is subject to the AGPL-3.0 terms
 as well: anyone who interacts with a modified version over a network must be
-able to obtain its source code.
+able to obtain its source code. The application itself does not import
+Ultralytics: L5 training runs it in a separate process.

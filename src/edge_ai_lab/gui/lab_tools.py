@@ -10,13 +10,17 @@ are discarded and rebuilt for the new student.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
+from PyQt6.QtCore import QStandardPaths
 from PyQt6.QtGui import QShowEvent
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
 from edge_ai_lab.gui.theme import ThemeManager
 from edge_ai_lab.i18n import Translator
 from edge_ai_lab.students import Student
+
+L4_DATA_FOLDER = "date_demo"
 
 
 @dataclass(frozen=True)
@@ -32,14 +36,59 @@ def _preprocessing_viewer(
     theme_manager: ThemeManager | None,
     student: Student | None,
 ) -> QWidget:
+    from edge_ai_lab.datasets import DATASETS_DIR
     from edge_ai_lab.gui.l4_viewer import PreprocessingViewer
 
-    data_dir = student.lab_folder("L4") / "date_demo" if student else None
-    return PreprocessingViewer(translator, theme_manager, data_dir)
+    data_dir = l4_data_dir(student)
+    l5_folder = student.lab_folder("L5") if student else default_workspace("L5")
+    return PreprocessingViewer(
+        translator, theme_manager, data_dir, l5_folder / DATASETS_DIR
+    )
+
+
+def _l5_workbench(
+    translator: Translator,
+    theme_manager: ThemeManager | None,
+    student: Student | None,
+) -> QWidget:
+    from edge_ai_lab.gui.l5_tools import L5Workbench
+    from edge_ai_lab.preprocessing.demo_data import IMAGES_DIR
+
+    workspace = student.lab_folder("L5") if student else default_workspace("L5")
+    return L5Workbench(
+        translator, workspace, l4_images=l4_data_dir(student) / IMAGES_DIR
+    )
+
+
+def _live_detection(
+    translator: Translator,
+    theme_manager: ThemeManager | None,
+    student: Student | None,
+) -> QWidget:
+    from edge_ai_lab.gui.l6_live import LiveDetectionTool
+
+    workspace = student.lab_folder("L6") if student else default_workspace("L6")
+    return LiveDetectionTool(translator, workspace / "modele")
+
+
+def l4_data_dir(student: Student | None) -> Path:
+    """Return the folder where L4 generates its demo data."""
+    if student is not None:
+        return student.lab_folder("L4") / L4_DATA_FOLDER
+    location = QStandardPaths.StandardLocation.AppLocalDataLocation
+    return Path(QStandardPaths.writableLocation(location)) / "l4_demo"
+
+
+def default_workspace(lab_id: str) -> Path:
+    """Return a lab folder used when nobody is signed in."""
+    location = QStandardPaths.StandardLocation.AppLocalDataLocation
+    return Path(QStandardPaths.writableLocation(location)) / "fara_cont" / lab_id
 
 
 LAB_TOOLS: dict[str, tuple[LabTool, ...]] = {
     "L4": (LabTool("l4.tab.viewer", _preprocessing_viewer),),
+    "L5": (LabTool("l5.tab.tool", _l5_workbench),),
+    "L6": (LabTool("l6.tab.live", _live_detection),),
 }
 
 

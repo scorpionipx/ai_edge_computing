@@ -17,6 +17,15 @@ from edge_ai_lab.i18n import Translator
 from edge_ai_lab.students import MIN_PASSWORD_LENGTH, Student, StudentError
 
 
+def display_name(translator: Translator, student: Student | None) -> str:
+    """Return how the account is named in the interface ("Guest" for guests)."""
+    if student is None:
+        return ""
+    if student.is_guest:
+        return translator.translate("account.guest_mode.name")
+    return student.username
+
+
 def selectable_label() -> QLabel:
     """Return a label whose text can be selected and copied."""
     label = QLabel()
@@ -66,8 +75,12 @@ class AccountPanel(QWidget):
         self.password_form.addRow(self.message)
 
         self.guest_label = QLabel()
+        self.guest_warning = QLabel()
+        self.guest_warning.setWordWrap(True)
+        self.guest_warning.setStyleSheet("color: #d03030;")
         layout = QVBoxLayout(self)
         layout.addWidget(self.guest_label)
+        layout.addWidget(self.guest_warning)
         layout.addLayout(self.info)
         layout.addLayout(buttons)
         layout.addWidget(self.password_box)
@@ -84,8 +97,11 @@ class AccountPanel(QWidget):
         self.student = student
         signed_in = student is not None
         self.guest_label.setVisible(not signed_in)
-        for widget in (self.open_button, self.sign_out_button, self.password_box):
+        for widget in (self.open_button, self.sign_out_button):
             widget.setVisible(signed_in)
+        is_guest = student is not None and student.is_guest
+        self.password_box.setVisible(signed_in and not is_guest)
+        self.guest_warning.setVisible(is_guest)
         self.message.clear()
         self.retranslate()
 
@@ -117,8 +133,12 @@ class AccountPanel(QWidget):
         translate = self._translator.translate
         student = self.student
         self.guest_label.setText(translate("account.guest"))
+        if student is not None and student.is_guest:
+            self.guest_warning.setText(
+                translate("account.guest_mode.warning", path=student.folder)
+            )
         rows = (
-            ("account.user", student.username if student else ""),
+            ("account.user", display_name(self._translator, student)),
             ("account.student_folder", student.folder if student else ""),
             ("account.workspace", student.workspace if student else ""),
         )
@@ -130,7 +150,7 @@ class AccountPanel(QWidget):
                 if isinstance(widget, QLabel):
                     widget.setText(text)
                     widget.setVisible(student is not None)
-        if student is not None and student.display_name:
+        if student is not None and student.display_name and not student.is_guest:
             self.user_value.setText(f"{student.username} ({student.display_name})")
         self.open_button.setText(translate("account.open_workspace"))
         self.sign_out_button.setText(translate("account.sign_out"))

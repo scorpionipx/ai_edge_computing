@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from edge_ai_lab.gui.account_panel import display_name
 from edge_ai_lab.gui.login_page import LoginPage
 from edge_ai_lab.gui.pages import HomePage, LabPage
 from edge_ai_lab.gui.settings_page import SettingsPage
@@ -172,7 +173,7 @@ class MainWindow(QMainWindow):
         translate = self._translator.translate
         title = translate("app.title")
         if self.student is not None:
-            title += f" – {self.student.username}"
+            title += f" – {display_name(self._translator, self.student)}"
         self.setWindowTitle(title)
         for page_id, key in self._nav_keys.items():
             done = (
@@ -183,7 +184,9 @@ class MainWindow(QMainWindow):
             self.sidebar.button(page_id).setText(
                 translate(key) + (DONE_MARK if done else "")
             )
-        if self.student is not None:
+        if self.student is not None and self.student.is_guest:
+            message = translate("status.guest", path=self.student.workspace)
+        elif self.student is not None:
             message = translate(
                 "status.signed_in",
                 user=self.student.username,

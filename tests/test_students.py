@@ -11,6 +11,7 @@ from edge_ai_lab.gui.main_window import DONE_MARK, HOME_PAGE, MainWindow
 from edge_ai_lab.i18n import Translator
 from edge_ai_lab.students import (
     DATABASE_FILE,
+    GUEST_FOLDER,
     WORKSPACE_DIR,
     LabStatus,
     Student,
@@ -282,3 +283,60 @@ def test_l3_checklist_comes_from_its_guide(window):
     create_account(window)
     checks = window.lab_pages["L3"].progress.checks
     assert checks.count() == len(guides.expected_results("L3", "ro")) == 11
+
+
+def test_checklist_follows_the_language(window):
+    create_account(window)
+    checks = window.lab_pages["L2"].progress.checks
+    checks.item(0).setCheckState(Qt.CheckState.Checked)
+    window._translator.set_language("en")
+    assert "about 32 frames/s" in checks.item(0).text()
+    assert checks.item(0).checkState() == Qt.CheckState.Checked  # kept by number
+
+
+# --- guest mode -----------------------------------------------------------------
+
+
+def test_guest_account_has_no_password_and_cannot_be_signed_in_to(tmp_path):
+    guest = Student.guest(tmp_path)
+    assert guest.is_guest
+    assert guest.folder == tmp_path / GUEST_FOLDER
+    guest.set_notes("L2", "notite")
+    assert error_key(lambda: guest.change_password("", "parola-noua")) == (
+        "account.error.guest_password"
+    )
+    guest.close()
+    for name in (GUEST_FOLDER, "oaspete"):
+        assert error_key(lambda n=name: Student.login(tmp_path, n, "")) == (
+            "account.error.login"
+        )
+    again = Student.guest(tmp_path)  # same folder, progress kept
+    assert again.notes("L2") == "notite"
+    assert not Student.create(tmp_path, "oaspete", PASSWORD).is_guest
+    again.close()
+
+
+def test_guest_box_warns_and_shows_the_folder(window, tmp_path):
+    login = window.login_page
+    assert str(tmp_path / GUEST_FOLDER) in login.guest_warning.text()
+    assert "nu este protejat de parolă" in login.guest_warning.text()
+    assert login.guest_button.text() == "Continuă ca oaspete"
+
+
+def test_guest_mode_asks_before_opening(window, monkeypatch):
+    monkeypatch.setattr(window.login_page, "_confirm_guest", lambda: False)
+    window.login_page.guest_button.click()
+    assert not window.showing_labs
+    monkeypatch.setattr(window.login_page, "_confirm_guest", lambda: True)
+    window.login_page.guest_button.click()
+    assert window.showing_labs and window.student.is_guest
+    assert window.windowTitle().endswith("– Oaspete")
+    assert "Mod oaspete (fără parolă)" in window.status_bar.currentMessage()
+    panel = window.settings_page.account_panel
+    assert panel.password_box.isHidden()
+    assert not panel.guest_warning.isHidden()
+    assert str(window.student.folder) in panel.guest_warning.text()
+    assert panel.user_value.text() == "Oaspete"
+    window.sign_out()
+    create_account(window)
+    assert panel.guest_warning.isHidden() and not panel.password_box.isHidden()

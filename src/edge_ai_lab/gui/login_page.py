@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -17,7 +18,12 @@ from PyQt6.QtWidgets import (
 
 from edge_ai_lab.gui.pages import heading_label
 from edge_ai_lab.i18n import Translator, available_languages
-from edge_ai_lab.students import MIN_PASSWORD_LENGTH, Student, StudentError
+from edge_ai_lab.students import (
+    GUEST_FOLDER,
+    MIN_PASSWORD_LENGTH,
+    Student,
+    StudentError,
+)
 
 
 def password_field() -> QLineEdit:
@@ -75,6 +81,17 @@ class LoginPage(QWidget):
             self.create_form.addRow(QLabel(), field)
         self.create_form.addRow(self.create_button)
 
+        self.guest_box = QGroupBox()
+        self.guest_warning = QLabel()
+        self.guest_warning.setWordWrap(True)
+        self.guest_warning.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.guest_button = QPushButton()
+        guest_layout = QHBoxLayout(self.guest_box)
+        guest_layout.addWidget(self.guest_warning, stretch=1)
+        guest_layout.addWidget(self.guest_button)
+
         self.error_label = QLabel()
         self.error_label.setStyleSheet("color: #d03030;")
         self.error_label.setWordWrap(True)
@@ -92,6 +109,7 @@ class LoginPage(QWidget):
         column.addLayout(top)
         column.addWidget(self.intro_label)
         column.addLayout(boxes)
+        column.addWidget(self.guest_box)
         column.addWidget(self.error_label)
         column.addWidget(self.folder_label)
         column.addStretch(1)
@@ -105,6 +123,7 @@ class LoginPage(QWidget):
         self.login_password.returnPressed.connect(self.sign_in)
         self.create_button.clicked.connect(self.create_account)
         self.create_confirm.returnPressed.connect(self.create_account)
+        self.guest_button.clicked.connect(lambda: self.continue_as_guest())
         translator.language_changed.connect(self._language_changed)
         self.retranslate()
 
@@ -157,6 +176,28 @@ class LoginPage(QWidget):
         self.login_user.setText(student.username)
         self._done(student)
 
+    @property
+    def guest_folder(self) -> Path:
+        """Return the folder of the guest account."""
+        return self.root / GUEST_FOLDER
+
+    def _confirm_guest(self) -> bool:
+        translate = self._translator.translate
+        answer = QMessageBox.warning(
+            self,
+            translate("account.guest_mode"),
+            translate("account.guest_mode.confirm", path=self.guest_folder),
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        return answer == QMessageBox.StandardButton.Ok
+
+    def continue_as_guest(self, confirm: bool = True) -> None:
+        """Open the shared guest account, after warning that it has no password."""
+        if confirm and not self._confirm_guest():
+            return
+        self._done(Student.guest(self.root))
+
     def retranslate(self) -> None:
         """Re-apply all texts in the active language."""
         translate = self._translator.translate
@@ -186,3 +227,8 @@ class LoginPage(QWidget):
         self.login_button.setText(translate("account.sign_in_button"))
         self.create_button.setText(translate("account.create_button"))
         self.folder_label.setText(translate("account.folder", path=self.root))
+        self.guest_box.setTitle(translate("account.guest_mode"))
+        self.guest_warning.setText(
+            translate("account.guest_mode.warning", path=self.guest_folder)
+        )
+        self.guest_button.setText(translate("account.guest_mode.button"))
