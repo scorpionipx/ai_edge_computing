@@ -1,5 +1,5 @@
 # Runtime dependencies with pinned versions (reproducible installs).
-# Further libraries (pySerial, Ultralytics, ...) are added as modules L1-L7 land.
+# Further libraries (pySerial, ...) are added as modules L1-L7 land.
 PyQt6==6.12.1
 PyQt6-Qt6==6.12.1
 PyQt6_sip==13.13.1
@@ -17,3 +17,9 @@ packaging==26.4
 pillow==13.0.0
 pyparsing==3.3.3
 python-dateutil==4.0.0
+# L5 training, model download and ONNX export; L6 live detection.
+# Ultralytics pulls in PyTorch (CPU build on the Raspberry Pi, ~1 GB).
+ultralytics==8.4.235
+onnx==1.23.2
+onnxslim==0.1.99
+onnxruntime==1.32.0

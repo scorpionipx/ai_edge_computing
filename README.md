@@ -43,11 +43,15 @@ language.
 ```bash
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install -r requirements-dev.txt
-pip install -e .
-pip install -e ".[train]"          # optional: Ultralytics + ONNX Runtime (L5, L6)
+pip install -r requirements-dev.txt   # includes Ultralytics + ONNX Runtime (L5, L6)
+pip install -e .                      # the app itself (`edge-ai-lab` command)
 python -m edge_ai_lab.yolo_models download   # pretrained YOLO models, once
 ```
+
+`requirements.txt` pins every library, Ultralytics and its PyTorch
+dependency included (about 1 GB on the Raspberry Pi). Without the
+requirements files, `pip install -e ".[train]"` installs the same training
+libraries, unpinned.
 
 The stands work without internet, so the pretrained models are downloaded
 in advance into a folder shared by all accounts
